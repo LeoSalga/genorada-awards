@@ -150,8 +150,7 @@ mk('<div class="center"><div class="trophy r" style="--d:200">' + TROPHY + '</di
   '<div class="title r" style="--d:650;font-size:150px">Genorada</div><div class="title serif grad r" style="--d:900;font-size:170px;margin-top:-20px">Awards</div>' +
   '<div class="lead mute r" style="--d:1200">' + NC + (NC === 1 ? ' categoria' : ' categorias') + ' · quem escolhe é a família</div></div>', { type: 'title', seg: -1 });
 
-hostSlide('<div class="part" data-p="logo"><div class="trophy">' + TROPHY + '</div><div class="title serif grad" style="font-size:96px">Genorada Awards</div></div>' +
-  '<div class="part" data-p="qr" hidden><div class="qrbox" style="width:400px">' + qrSvg() + '</div><div class="lead">Aponte a câmera e deixe a página aberta</div></div>', { type: 'opening', seg: -1, max: 1 });
+hostSlide('<div class="part" data-p="logo"><div class="trophy">' + TROPHY + '</div><div class="title serif grad" style="font-size:96px">Genorada Awards</div></div>', { type: 'opening', seg: -1, max: 1 });
 
 CATS.forEach(function (c, ci) {
   hostSlide('<div class="caps">Categoria ' + pad(ci + 1) + ' de ' + pad(NC) + '</div>' +
@@ -274,7 +273,7 @@ function enterFinal(s) {
 
 function setStep(s, v) { // everything a slide shows at a given step
   clearTimers(); s.step = v;
-  if (s.type === 'opening') { part(s, v ? 'qr' : 'logo'); say(s, A.lines.opening[v]); }
+  if (s.type === 'opening') { part(s, 'logo'); say(s, A.lines.opening[v]); }
   else if (s.type === 'intro') { part(s, v ? 'cat' : 'wait'); if (v) { fitText($('.cname', s.el), 92, 290); fitPart(s); } say(s, pick(A.lines.intro, s.seg)[v], s.c); announce('wait', v ? s.c : null); } // phones learn the category only when the hosts say it
   else if (s.type === 'nominee') { fitText($('.pname', s.el), 116, 140); fitText($('.sname', s.el), 92, 210); fitText($('.ntext', s.el), 58, 380); $('.nom', s.el).classList.toggle('s1', v > 0); }
   else if (s.type === 'reveal') paintReveal(s);
