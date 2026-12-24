@@ -159,10 +159,12 @@ CATS.forEach(function (c, ci) {
     '<div class="part" data-p="cat" hidden><div class="icon">' + esc(c.icon || '🏆') + '</div><div class="cname grad">' + esc(c.name) + '</div>' + (c.desc ? '<div class="lead" style="font-size:36px">' + esc(c.desc) + '</div>' : '') +
     '<div class="lead mute" style="font-size:32px">' + (c.open ? 'A família inteira concorre' : (c.nominees.length === 1 ? 'Um único indicado' : c.nominees.length + ' indicados')) + '</div></div>', { type: 'intro', seg: ci, c: c, max: 1 });
   (c.open ? [] : c.nominees).forEach(function (n, k) {
+    function clip() { mk('<div class="clip"><div class="caps">' + esc(c.name) + ' · ' + (n.videoFirst ? 'indicação ' + (k + 1) + ' de ' + c.nominees.length : esc(n.name)) + '</div><video playsinline preload="auto" src="' + esc(n.video) + '"></video></div>', { type: 'video', seg: ci, c: c }); }
+    if (n.video && n.videoFirst) clip(); // the clip introduces the nominee, so it does not give the name away
     mk('<div class="nom' + (n.shot ? ' shot' + (n.shotSize[0] > n.shotSize[1] ? ' wide' : '') : '') + '"' + (n.shot ? ' style="--x:' + Math.round(284 + 740 * n.shotSize[0] / n.shotSize[1]) + 'px"' : '') + '><div class="ncap caps">' + esc(c.name) + (c.nominees.length === 1 ? ' · indicação única' : ' · indicação ' + (k + 1) + ' de ' + c.nominees.length) + '</div>' + (n.shot ? '<img class="pic" alt="" src="' + esc(n.shot) + '">' : face(n)) + '<div class="pname">' + esc(n.name) + '</div>' +
       (n.who ? '<div class="pwho mute">' + esc(n.who) + '</div>' : '') +
       (n.text ? '<div class="sname">' + esc(n.name) + '</div><div class="card ncard"><div class="ntext">' + esc(n.text) + '</div></div>' : '') + '</div>', { type: 'nominee', seg: ci, c: c, max: n.text ? 1 : 0 });
-    if (n.video) mk('<div class="clip"><div class="caps">' + esc(c.name) + ' · ' + esc(n.name) + '</div><video playsinline preload="auto" src="' + esc(n.video) + '"></video></div>', { type: 'video', seg: ci, c: c });
+    if (n.video && !n.videoFirst) clip();
   });
   if (!c.elected) // a category decided beforehand goes from the nominee straight to the envelope
   mk('<div class="vote"><div class="qrbox r" style="--d:150">' + qrSvg() + '</div><div class="vcol"><div class="caps r" style="--d:300">Votação aberta</div><div class="cname r" style="--d:400">' + esc(c.name) + '</div>' +
