@@ -1,7 +1,11 @@
 /* Minimal MQTT 3.1.1 client over WebSocket, shared by the deck and the phone pages (no dependencies). */
 (function () {
 'use strict';
-var BROKER = 'wss://broker.hivemq.com:8884/mqtt';
+// Every message goes through all relays, so one slow or broken public service does not stop the vote. Copies can
+// arrive late and out of order: messages carry a sequence number "s" and the pages keep only the newest.
+// The first relay stores the last message for newcomers; the second is quick but stores nothing and
+// is split into two servers that ignore each other, so it can only help: never treat its acknowledgement as delivery.
+var BROKERS = ['wss://broker.hivemq.com:8884/mqtt', 'wss://broker.emqx.io:8084/mqtt'];
 var enc = new TextEncoder(), dec = new TextDecoder();
 function str(s) { var b = enc.encode(s); return [b.length >> 8, b.length & 255].concat(Array.from(b)); }
 function packet(head, body) {
@@ -11,6 +15,25 @@ function packet(head, body) {
 }
 // opts: { topics: [filters], onMessage(topic, data, retained), onStatus(online), onConnect(), onSubscribed() }
 window.mqttConnect = function (opts) {
+  var up = BROKERS.map(function () { return false; }), subscribed = false;
+  var links = BROKERS.map(function (url, i) {
+    return link(url, {
+      topics: opts.topics, onMessage: opts.onMessage,
+      onStatus: function (on) { up[i] = on; if (opts.onStatus) opts.onStatus(up.indexOf(true) > -1); },
+      onSubscribed: function () { if (!subscribed && opts.onSubscribed) opts.onSubscribed(); subscribed = true; }
+    });
+  });
+  return {
+    // done() runs once, when the first relay acknowledges; the other copy keeps trying. Returns a cancel function.
+    publish: function (topic, obj, retain, done) {
+      var over = false, cancels = links.map(function (l) {
+        return l.publish(topic, obj, retain, function () { if (over) return; over = true; if (done) done(); });
+      });
+      return function () { over = true; cancels.forEach(function (c) { c(); }); };
+    }
+  };
+};
+function link(url, opts) {
   var ws, buf = new Uint8Array(0), pid = 0, ping = null, lastRx = 0, retry = null, ready = false, pending = {};
   var clientId = 'gen' + Math.random().toString(36).slice(2, 12);
   function nextId() { pid = pid % 65535 + 1; return pid; }
@@ -50,7 +73,7 @@ window.mqttConnect = function (opts) {
   function open() {
     clearTimeout(retry); clearInterval(ping); ready = false; buf = new Uint8Array(0);
     if (ws) { ws.onopen = ws.onmessage = ws.onclose = null; try { ws.close(); } catch (e) {} } // never two live connections
-    ws = new WebSocket(BROKER, 'mqtt'); ws.binaryType = 'arraybuffer';
+    ws = new WebSocket(url, 'mqtt'); ws.binaryType = 'arraybuffer';
     ws.onopen = function () {
       raw(packet(0x10, str('MQTT').concat([4, 2, 0, 30], str(clientId))));
       clearInterval(ping); lastRx = Date.now();
@@ -70,9 +93,10 @@ window.mqttConnect = function (opts) {
     // done() runs only after the broker acknowledges; unacknowledged messages are resent on reconnect
     publish: function (topic, obj, retain, done) {
       var m = { id: nextId(), topic: topic, payload: JSON.stringify(obj), retain: retain, done: done };
+      Object.keys(pending).forEach(function (k) { if (pending[k].topic === topic) delete pending[k]; }); // only the newest matters
       pending[m.id] = m; if (ready) sendPublish(m);
       return function () { delete pending[m.id]; }; // cancel
     }
   };
-};
+}
 })();

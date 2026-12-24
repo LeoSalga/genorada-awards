@@ -19,16 +19,21 @@ function catOf(cid) { return CATS.filter(function (c) { return c.id === cid; })[
 /* ================= votes ================= */
 // One "event" id tags every vote, so votes from an earlier rehearsal stop counting once the event is reset.
 var EVENT_TTL = 12 * 3600, GRACE_MS = 3200, SAVE = 'genorada-deck-' + TOPIC;
+var ME = Math.random().toString(36).slice(2, 10), lastS = 0, quiet = false;
 var votes = {}, frozen = {}, event = null, mq = null, current = null, cancelNow = null, onVote = null;
 function nowS() { return Date.now() / 1000; }
 function fresh(e) { return !!(e && e.id && nowS() - e.at < EVENT_TTL); }
-function save() { if (DEMO) return; try { localStorage.setItem(SAVE, JSON.stringify({ event: event, frozen: frozen })); } catch (e) {} }
-function newEvent() { event = { id: Math.random().toString(36).slice(2, 10), at: nowS() }; frozen = {}; save(); }
-if (!DEMO) try { var kept = JSON.parse(localStorage.getItem(SAVE)); if (kept && fresh(kept.event)) { event = kept.event; frozen = kept.frozen || {}; } } catch (e) {}
+function save() { if (DEMO) return; try { localStorage.setItem(SAVE, JSON.stringify({ event: event, frozen: frozen, votes: votes })); } catch (e) {} }
+function newEvent() { event = { id: Math.random().toString(36).slice(2, 10), at: nowS() }; frozen = {}; votes = {}; save(); }
+if (!DEMO) try { var kept = JSON.parse(localStorage.getItem(SAVE)); if (kept && fresh(kept.event)) { event = kept.event; frozen = kept.frozen || {}; votes = kept.votes || {}; } } catch (e) {}
 function ingestVote(d) {
   var c = d && catOf(d.c);
   if (!c || !d.v || !d.e || !c.nominees.some(function (n) { return n.id === d.n; })) return;
-  (votes[d.c] = votes[d.c] || {})[String(d.v).slice(0, 64)] = { n: d.n, e: d.e };
+  var by = votes[d.c] = votes[d.c] || {}, v = String(d.v).slice(0, 64), s = +d.s || 0;
+  if (by[v] && by[v].s >= s) return; // a repeat, or an older choice that took the slow relay
+  by[v] = { n: d.n, e: d.e, s: s };
+  if (event && d.e === event.id) save();
+  if (current && !quiet && current.phase === 'open' && d.c === current.c) { clearTimeout(ingestVote.t); ingestVote.t = setTimeout(function () { if (current.phase === 'open' && !quiet) send(); }, 200); }
   if (onVote) onVote();
 }
 function tally(cid) {
@@ -49,12 +54,15 @@ function winners(c) { var r = ranking(c); if (r.length === 1) return [r[0].n]; /
 function announce(phase, c) {
   if (DEMO) return;
   if (!fresh(event)) newEvent();
-  current = { e: event, c: c ? c.id : null, phase: phase };
+  lastS = Math.max(Date.now(), lastS + 1); quiet = false;
+  current = { e: event, c: c ? c.id : null, phase: phase, s: lastS, by: ME };
   if (phase === 'result') { var t = tally(c.id); current.total = t.total; current.top = ranking(c).slice(0, 6).map(function (x) { return [x.n.id, x.votes]; }); }
   send();
 }
-function send() { if (cancelNow) cancelNow(); cancelNow = mq.publish(TOPIC + '/now', current, true); }
-setInterval(function () { if (current && current.phase === 'open') send(); }, 3000);
+// While a ballot is open the phones are told which votes got here, so "registered" means the big screen really has it.
+function received(cid) { var by = votes[cid] || {}; return Object.keys(by).filter(function (v) { return by[v].e === event.id; }).map(function (v) { return v.slice(0, 6) + by[v].s.toString(36).slice(-5); }); }
+function send() { if (current.phase === 'open') current.got = received(current.c); if (cancelNow) cancelNow(); cancelNow = mq.publish(TOPIC + '/now', current, true); }
+setInterval(function () { if (current && !quiet) send(); }, 3000); // newcomers depend on this when only the quick relay is up
 function setNet(state, label) { var el = $('#net'); el.className = state; el.lastChild.textContent = label; }
 function connect() {
   if (DEMO) { if (!event) newEvent(); setNet('ok', 'modo demonstração'); return; }
@@ -62,8 +70,9 @@ function connect() {
     topics: [TOPIC + '/now', TOPIC + '/v/+/+'],
     onStatus: function (on) { setNet(on ? 'ok' : 'bad', on ? 'votos online' : 'sem conexão: tentando de novo'); },
     onMessage: function (topic, d) {
-      if (topic !== TOPIC + '/now') ingestVote(d);
-      else if (!event && fresh(d && d.e)) { event = d.e; save(); } // another computer took over the show
+      if (topic !== TOPIC + '/now') return ingestVote(d);
+      if (d && d.by !== ME && +d.s > lastS) { lastS = +d.s; quiet = true; } // a newer screen is running the show: do not talk over it
+      if (!event && fresh(d && d.e)) { event = d.e; save(); } // another computer took over the show
     }
   });
 }
@@ -150,7 +159,7 @@ CATS.forEach(function (c, ci) {
     '<div class="part" data-p="cat" hidden><div class="icon">' + esc(c.icon || '🏆') + '</div><div class="cname grad">' + esc(c.name) + '</div>' + (c.desc ? '<div class="lead" style="font-size:36px">' + esc(c.desc) + '</div>' : '') +
     '<div class="lead mute" style="font-size:32px">' + (c.open ? 'A família inteira concorre' : (c.nominees.length === 1 ? 'Um único indicado' : c.nominees.length + ' indicados')) + '</div></div>', { type: 'intro', seg: ci, c: c, max: 1 });
   (c.open ? [] : c.nominees).forEach(function (n, k) {
-    mk('<div class="nom"><div class="ncap caps">' + esc(c.name) + (c.nominees.length === 1 ? ' · indicação única' : ' · indicação ' + (k + 1) + ' de ' + c.nominees.length) + '</div>' + face(n) + '<div class="pname">' + esc(n.name) + '</div>' +
+    mk('<div class="nom' + (n.shot ? ' shot' + (n.shotSize[0] > n.shotSize[1] ? ' wide' : '') : '') + '"><div class="ncap caps">' + esc(c.name) + (c.nominees.length === 1 ? ' · indicação única' : ' · indicação ' + (k + 1) + ' de ' + c.nominees.length) + '</div>' + (n.shot ? '<img class="pic" alt="" src="' + esc(n.shot) + '">' : face(n)) + '<div class="pname">' + esc(n.name) + '</div>' +
       (n.who ? '<div class="pwho mute">' + esc(n.who) + '</div>' : '') +
       (n.text ? '<div class="sname">' + esc(n.name) + '</div><div class="card ncard"><div class="ntext">' + esc(n.text) + '</div></div>' : '') + '</div>', { type: 'nominee', seg: ci, c: c, max: n.text ? 1 : 0 });
     if (n.video) mk('<div class="clip"><div class="caps">' + esc(c.name) + ' · ' + esc(n.name) + '</div><video playsinline preload="auto" src="' + esc(n.video) + '"></video></div>', { type: 'video', seg: ci, c: c });

@@ -39,7 +39,7 @@ button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-off
 (function () {
 'use strict';
 var A = window.AWARDS, TOPIC = new URLSearchParams(location.search).get('topico') || A.topic;
-var app = document.getElementById('app'), mq = null, now = null, key = '', cat = null, sel = null, cancelVote = null;
+var app = document.getElementById('app'), mq = null, now = null, key = '', cat = null, sel = null, cancelVote = null, lastS = 0, voteS = 0, tried = null;
 function $(id) { return document.getElementById(id); }
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function plain(s) { return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
@@ -71,12 +71,20 @@ function done() {
 }
 function send() {
   if (!sel || cancelVote) return;
-  var choice = sel, k = votedKey(), btn = $('go'), slow, giveUp, cancel; btn.disabled = true; btn.textContent = 'Enviando…';
-  function stop() { clearTimeout(slow); clearTimeout(giveUp); cancelVote = null; }
+  var choice = sel, k = votedKey(), btn = $('go'), slow, giveUp, cancel, repeat; btn.disabled = true; btn.textContent = 'Enviando…';
+  function stop() { clearTimeout(slow); clearTimeout(giveUp); clearInterval(repeat); cancelVote = null; }
   slow = setTimeout(function () { $('err').textContent = 'Rede lenta, aguarde…'; }, 4000);
   giveUp = setTimeout(function () { cancelVote(); $('err').textContent = 'Não consegui enviar. Verifique o sinal e toque de novo.'; btn.disabled = false; btn.textContent = 'Confirmar voto'; }, 15000);
-  cancel = mq.publish(TOPIC + '/v/' + cat.id + '/' + voter, { c: cat.id, n: choice, v: voter, e: now.e.id }, true, function () { stop(); put(k, choice); done(); });
+  voteS = Math.max(Date.now(), voteS + 1);
+  var ballotOf = { c: cat.id, n: choice, v: voter, e: now.e.id, s: voteS };
+  function out() { cancel = mq.publish(TOPIC + '/v/' + ballotOf.c + '/' + voter, ballotOf, true); }
+  out(); repeat = setInterval(out, 2500);
+  tried = { key: key, tag: voter.slice(0, 6) + voteS.toString(36).slice(-5), done: function () { stop(); put(k, choice); done(); } };
   cancelVote = function () { cancel(); stop(); };
+}
+
+function confirmed(d) { // the big screen lists the votes it has; a late confirmation still counts
+  if (tried && tried.key === key && (d.got || []).indexOf(tried.tag) > -1) { var f = tried.done; tried = null; f(); }
 }
 
 function show() {
@@ -99,9 +107,11 @@ mq = mqttConnect({
   onMessage: function (topic, d) {
     if (!d || !d.e || !d.phase) return;
     clearTimeout(offline);
+    if ((+d.s || 0) < lastS) return; // an older state that took the slow relay
+    lastS = +d.s || 0;
     var stale = Date.now() / 1000 - d.e.at > 12 * 3600;
     var k = stale ? 'stale' : [d.e.id, d.c, d.phase].join('|');
-    if (k === key) return; // the deck repeats the open state; never redraw over someone choosing
+    if (k === key) return confirmed(d); // the deck repeats the open state; never redraw over someone choosing
     if (cancelVote) cancelVote();
     key = k; now = d; cat = A.categories.filter(function (c) { return c.id === d.c; })[0] || null;
     if (stale) waiting(); else show();
