@@ -146,7 +146,8 @@ function pick(list, i) { return list[i % list.length]; }
 function qrSvg() { return '<svg viewBox="-2 -2 ' + (A.qr.n + 4) + ' ' + (A.qr.n + 4) + '" shape-rendering="crispEdges"><path d="' + A.qr.d + '" fill="#031a0d"/></svg>'; }
 var shortUrl = A.ballotUrl.replace('https://', '').replace(/\/$/, '');
 
-mk('<div class="center"><div class="trophy r" style="--d:200">' + TROPHY + '</div><div class="caps r" style="--d:450">' + esc(A.tagline) + '</div>' +
+mk((A.cover ? '<div class="cback" style="background-image:url(' + esc(A.cover.back) + ')"></div><div class="cheart"><img alt="" src="' + esc(A.cover.img) + '"></div>' : '') +
+  '<div class="center' + (A.cover ? ' covered' : '') + '"><div class="trophy r" style="--d:200">' + TROPHY + '</div><div class="caps r" style="--d:450">' + esc(A.tagline) + '</div>' +
   '<div class="title r" style="--d:650;font-size:150px">Genorada</div><div class="title serif grad r" style="--d:900;font-size:170px;margin-top:-20px">Awards</div>' +
   '<div class="lead mute r" style="--d:1200">' + NC + (NC === 1 ? ' categoria' : ' categorias') + ' · quem escolhe é a família</div></div>', { type: 'title', seg: -1 });
 

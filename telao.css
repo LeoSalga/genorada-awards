@@ -48,6 +48,16 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
 .grad { background: linear-gradient(95deg, var(--gold), #fff1c9 70%, #fff); -webkit-background-clip: text; background-clip: text; color: transparent; padding: 0 .08em .08em; }
 .center { position: absolute; inset: 60px 150px 120px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 26px; }
 .card { border-radius: 32px; background: var(--card); border: 1.5px solid var(--line); box-shadow: var(--shadow); }
+/* opening with a family picture: dim backdrop, picture on the right, title on the left */
+.cback { position: absolute; inset: 0; background-size: cover; background-position: 50% 40%; opacity: .38; -webkit-mask-image: radial-gradient(ellipse at 50% 45%, #000 45%, transparent 85%); mask-image: radial-gradient(ellipse at 50% 45%, #000 45%, transparent 85%); }
+.cheart { position: absolute; left: 860px; top: 130px; width: 920px; opacity: 0; transform: scale(.9); transition: opacity 1.2s, transform 1.6s var(--ease); }
+.cheart img { display: block; width: 100%; filter: drop-shadow(0 0 5px #ffd36b) drop-shadow(0 0 34px rgba(255, 211, 107, .55)); }
+.slide.active .cheart { opacity: 1; transform: none; }
+.center.covered { left: 110px; right: 1070px; }
+.covered .trophy { width: 170px; }
+.covered .lead { font-size: 34px; white-space: nowrap; }
+.covered .title { font-size: 128px !important; }
+.covered .title.serif { font-size: 146px !important; }
 .trophy { width: 250px; filter: drop-shadow(0 0 50px rgba(255, 211, 107, .5)); }
 .trophy svg { display: block; width: 100%; }
 
