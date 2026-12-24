@@ -135,7 +135,7 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
 
 /* nominee with a whole picture: it stays put while the text comes in beside it */
 .shot .pic { position: absolute; left: 190px; top: 180px; height: 740px; border-radius: 26px; border: 6px solid var(--gold); box-shadow: 0 24px 90px rgba(0, 0, 0, .55); }
-.shot.wide .pic { left: 150px; top: 250px; height: auto; width: 960px; }
+.shot.wide .pic { left: 150px; top: 185px; height: auto; width: 960px; }
 .shot .pname, .shot.s1 .pname { left: var(--x); width: calc(1770px - var(--x)); top: 330px; text-align: left; font-size: 92px; opacity: 1; }
 .shot .sname { display: none; }
 .shot .ncard { left: var(--x); right: 150px; top: 560px; padding: 44px 56px; }
