@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Vote: Genorada Awards</title>
+<style>
+:root { --fg: #fff8ef; --muted: #b9cfae; --red: #ff6b76; --gold: #ffd36b; --ink: #2a1206; --line: rgba(255, 211, 107, .3); }
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+body { min-height: 100dvh; background: #031a0d radial-gradient(120% 70% at 50% 0%, #17573a, #0a331c 45%, #031a0d) no-repeat; color: var(--fg); font-family: "Segoe UI", system-ui, sans-serif; padding: 26px 18px 40px; display: flex; justify-content: center; border-top: 10px solid #8f1322; }
+main { width: 100%; max-width: 520px; display: flex; flex-direction: column; gap: 16px; }
+.caps { font-size: 14px; font-weight: 700; letter-spacing: .24em; text-transform: uppercase; color: var(--gold); text-align: center; }
+h1 { font-size: 32px; line-height: 1.12; text-align: center; letter-spacing: -.02em; overflow-wrap: anywhere; }
+p { color: var(--muted); text-align: center; font-size: 18px; line-height: 1.4; }
+.big { font-size: 88px; text-align: center; line-height: 1.1; }
+button { font: inherit; cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.opt { width: 100%; min-height: 76px; text-align: left; padding: 12px 18px; border-radius: 20px; border: 2px solid var(--line); background: rgba(20, 84, 44, .7); color: var(--fg); display: flex; align-items: center; gap: 16px; }
+.opt[aria-pressed=true] { border-color: var(--gold); background: rgba(255, 211, 107, .2); box-shadow: 0 0 0 3px rgba(255, 211, 107, .3); }
+.opt b { display: block; font-size: 21px; } .opt small { display: block; font-size: 15px; color: var(--muted); margin-top: 3px; }
+.face { width: 52px; height: 52px; flex: none; border-radius: 50%; border: 2px solid var(--gold); overflow: hidden; display: flex; align-items: center; justify-content: center; font-weight: 800; background: #0b2f18; color: var(--gold); }
+.face img { width: 100%; height: 100%; object-fit: cover; }
+.foot { position: sticky; bottom: 0; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, #06240f 24%); display: flex; flex-direction: column; gap: 8px; }
+.btn { width: 100%; padding: 18px; border-radius: 999px; border: 0; background: linear-gradient(180deg, #ffe7a6, #e8ae35); color: var(--ink); font-size: 21px; font-weight: 800; }
+.btn:disabled { opacity: .4; }
+.link { background: none; border: 0; color: var(--gold); text-decoration: underline; padding: 12px; font-size: 18px; }
+.srch { width: 100%; padding: 15px 20px; border-radius: 999px; border: 2px solid var(--line); background: rgba(3, 26, 13, .6); color: var(--fg); font: inherit; font-size: 18px; }
+.err { color: var(--red); text-align: center; font-size: 16px; } .err:empty { display: none; }
+.bar { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: 18px; font-weight: 700; }
+.bar i { grid-column: 1 / -1; height: 12px; border-radius: 6px; background: linear-gradient(90deg, var(--gold) var(--w), rgba(255, 233, 184, .12) var(--w)); }
+</style>
+</head>
+<body>
+<main id="app" aria-live="polite"></main>
+<script src="data.js"></script>
+<script src="mqtt.js"></script>
+<script>
+(function () {
+'use strict';
+var A = window.AWARDS, TOPIC = new URLSearchParams(location.search).get('topico') || A.topic;
+var app = document.getElementById('app'), mq = null, now = null, key = '', cat = null, sel = null, cancelVote = null;
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function plain(s) { return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, ''); }
+var mem = {}; // private browsing can refuse storage; the vote still works for this visit
+function get(k) { try { return localStorage.getItem(k); } catch (e) { return mem[k] || null; } }
+function put(k, v) { mem[k] = v; try { localStorage.setItem(k, v); } catch (e) {} }
+var voter = get('genorada-voter');
+if (!voter) { voter = Math.random().toString(36).slice(2) + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); put('genorada-voter', voter); }
+function votedKey() { return 'genorada-voto-' + now.e.id + '-' + cat.id; }
+function person(id) { return cat.nominees.filter(function (n) { return n.id === id; })[0]; }
+var HEAD = '<div class="caps">Genorada Awards</div>';
+function message(icon, title, text, extra) { app.innerHTML = HEAD + '<div class="big">' + icon + '</div><h1>' + title + '</h1><p>' + text + '</p>' + (extra || ''); }
+
+function ballot() {
+  var voted = get(votedKey()); sel = null;
+  app.innerHTML = HEAD + '<h1>' + esc(cat.name) + '</h1><p>' + (voted ? 'Você pode mudar o voto enquanto a votação estiver aberta.' : 'Toque na sua escolha e confirme.') + '</p>' +
+    (cat.nominees.length > 10 ? '<input id="q" class="srch" type="search" placeholder="Buscar nome" aria-label="Buscar nome" autocomplete="off">' : '') +
+    cat.nominees.map(function (n) {
+      return '<button class="opt" aria-pressed="' + (voted === n.id) + '" data-id="' + esc(n.id) + '"><span class="face">' + (n.img ? '<img alt="" src="' + esc(n.img) + '">' : esc(n.icon || n.name[0])) + '</span><span><b>' + esc(n.name) + '</b>' + (n.text || n.who ? '<small>' + esc(n.text || n.who) + '</small>' : '') + '</span></button>';
+    }).join('') + '<div class="foot"><div class="err" id="err" role="alert"></div><button class="btn" id="go" disabled>Confirmar voto</button></div>';
+  var opts = [].slice.call(app.querySelectorAll('.opt'));
+  opts.forEach(function (b) { b.addEventListener('click', function () { if (cancelVote) return; opts.forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); sel = b.dataset.id; $('go').disabled = false; }); });
+  $('go').addEventListener('click', send);
+  if ($('q')) $('q').addEventListener('input', function () { var t = plain(this.value.trim()); opts.forEach(function (b) { b.style.display = plain(b.textContent).indexOf(t) > -1 ? '' : 'none'; }); });
+}
+function done() {
+  message('✅', 'Voto registrado!', 'Você votou em <b>' + esc(person(get(votedKey())).name) + '</b>. Deixe esta página aberta: a próxima votação aparece aqui sozinha.', '<button class="link" id="chg">Mudar meu voto</button>');
+  $('chg').addEventListener('click', ballot);
+}
+function send() {
+  if (!sel || cancelVote) return;
+  var choice = sel, k = votedKey(), btn = $('go'), slow, giveUp, cancel; btn.disabled = true; btn.textContent = 'Enviando…';
+  function stop() { clearTimeout(slow); clearTimeout(giveUp); cancelVote = null; }
+  slow = setTimeout(function () { $('err').textContent = 'Rede lenta, aguarde…'; }, 4000);
+  giveUp = setTimeout(function () { cancelVote(); $('err').textContent = 'Não consegui enviar. Verifique o sinal e toque de novo.'; btn.disabled = false; btn.textContent = 'Confirmar voto'; }, 15000);
+  cancel = mq.publish(TOPIC + '/v/' + cat.id + '/' + voter, { c: cat.id, n: choice, v: voter, e: now.e.id }, true, function () { stop(); put(k, choice); done(); });
+  cancelVote = function () { cancel(); stop(); };
+}
+
+function show() {
+  if (now.phase === 'open' && cat) { if (person(get(votedKey()))) done(); else ballot(); }
+  else if (now.phase === 'closed' && cat) message('🔒', 'Votação encerrada', 'Olhe o telão: o envelope já vai ser aberto!');
+  else if (now.phase === 'result' && cat) {
+    var top = now.top || [], best = top.length ? top[0][1] : 0, w = cat.nominees.length === 1 ? [esc(cat.nominees[0].name)] : best ? top.filter(function (x) { return x[1] === best; }).map(function (x) { return esc((person(x[0]) || {}).name); }) : [];
+    message('🏆', w.length ? w.join(' e ') : 'Sem votos', esc(cat.elected ? cat.name + ' · ' + cat.elected : cat.name), (cat.elected ? [] : top).map(function (x) { return '<div class="bar"><span>' + esc((person(x[0]) || {}).name) + '</span><span>' + (+x[1] || 0) + '</span><i style="--w:' + (best ? x[1] * 100 / best : 0) + '%"></i></div>'; }).join('') + '<p>Deixe esta página aberta para a próxima votação.</p>');
+  }
+  else if (now.phase === 'end') message('🎄', 'Feliz Natal!', 'O Genorada Awards terminou. Obrigado por votar!');
+  else if (cat) message(esc(cat.icon || '⏳'), esc(cat.name), cat.elected ? 'Essa já está decidida. Olhe para o telão!' : 'Conheça os indicados no telão. A votação abre aqui sozinha.');
+  else waiting();
+}
+function waiting() { message('🎬', 'Já vai começar', 'Deixe esta página aberta. Quando a votação abrir no telão, ela aparece aqui sozinha.'); }
+
+message('⏳', 'Um instante…', 'Conectando com o telão.');
+var offline = setTimeout(function () { message('📶', 'Sem conexão', 'Verifique o sinal. Continuo tentando sozinho.'); }, 9000);
+mq = mqttConnect({
+  topics: [TOPIC + '/now'],
+  onMessage: function (topic, d) {
+    if (!d || !d.e || !d.phase) return;
+    clearTimeout(offline);
+    var stale = Date.now() / 1000 - d.e.at > 12 * 3600;
+    var k = stale ? 'stale' : [d.e.id, d.c, d.phase].join('|');
+    if (k === key) return; // the deck repeats the open state; never redraw over someone choosing
+    if (cancelVote) cancelVote();
+    key = k; now = d; cat = A.categories.filter(function (c) { return c.id === d.c; })[0] || null;
+    if (stale) waiting(); else show();
+  },
+  onSubscribed: function () { clearTimeout(offline); setTimeout(function () { if (!key) waiting(); }, 2500); }
+});
+})();
+</script>
+</body>
+</html>
