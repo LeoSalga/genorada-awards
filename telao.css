@@ -60,6 +60,7 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
 .host { position: absolute; bottom: 130px; width: 400px; opacity: 0; transition: transform 1.1s var(--ease), opacity .6s, filter .5s; }
 .host.h0 { left: 130px; transform: translateX(-620px) rotate(-7deg); }
 .host.h1 { right: 130px; transform: translateX(620px) rotate(7deg); }
+.host.h0.solo { left: auto; right: 170px; transform: translateX(660px) rotate(7deg); }
 .slide.active .host { opacity: 1; transform: none; transition-delay: .25s, .25s, 0s; }
 .slide.active .host.h1 { transition-delay: .5s, .5s, 0s; }
 .host .pic { position: relative; height: 560px; transform-origin: 50% 100%; }
@@ -86,6 +87,9 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
 .bubble.pop { animation: pop .5s var(--ease) both; }
 @keyframes pop { from { opacity: 0; transform: scale(.8); } }
 .mid { position: absolute; left: 590px; width: 740px; top: 350px; bottom: 130px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 22px; }
+/* a single host stands on the right and the text takes the rest of the stage */
+.solo ~ .bubble, .solo ~ .mid { left: 190px; width: 1080px; }
+.solo ~ .bubble.b0::after { left: auto; right: -58px; border-right-color: transparent; border-right-width: 22px; border-left: 38px solid #fffaf0; }
 .mid .part { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 20px; }
 .mid .part[hidden] { display: none; }
 .mid .part.in { animation: rise .8s var(--ease) both; }
@@ -122,9 +126,9 @@ html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(-
 /* nominee with a whole picture: it stays put while the text comes in beside it */
 .shot .pic { position: absolute; left: 190px; top: 180px; height: 740px; border-radius: 26px; border: 6px solid var(--gold); box-shadow: 0 24px 90px rgba(0, 0, 0, .55); }
 .shot.wide .pic { left: 150px; top: 250px; height: auto; width: 960px; }
-.shot .pname, .shot.s1 .pname { left: 700px; width: 1070px; top: 330px; text-align: left; font-size: 92px; opacity: 1; }
+.shot .pname, .shot.s1 .pname { left: var(--x); width: calc(1770px - var(--x)); top: 330px; text-align: left; font-size: 92px; opacity: 1; }
 .shot .sname { display: none; }
-.shot .ncard { left: 700px; right: 150px; top: 560px; padding: 44px 56px; }
+.shot .ncard { left: var(--x); right: 150px; top: 560px; padding: 44px 56px; }
 .shot .ntext { font-size: 46px; }
 .shot.wide .pname, .shot.wide.s1 .pname { left: 1170px; width: 600px; }
 .shot.wide .ncard { left: 1170px; padding: 36px 40px; }
