@@ -94,9 +94,9 @@ function host(i) {
   var h = A.hosts[i];
   var pic = !h.img ? '<div class="frame">' + BUST + '<b>' + esc(h.name[0]) + '</b></div>'
     : h.cutout ? '<div class="cut"><img alt="" src="' + esc(h.img) + '"></div>' : '<div class="frame"><img alt="" src="' + esc(h.img) + '"></div>';
-  return '<div class="host h' + i + '"><div class="pic">' + pic + '</div><div class="plate">' + esc(h.name) + '</div></div>';
+  return '<div class="host h' + i + (A.hosts.length === 1 ? ' solo' : '') + '"><div class="pic">' + pic + '</div><div class="plate">' + esc(h.name) + '</div></div>';
 }
-function hostSlide(mid, extra) { mk(host(0) + host(1) + '<div class="bubble"></div><div class="mid">' + mid + '</div>', extra); }
+function hostSlide(mid, extra) { mk(A.hosts.map(function (h, i) { return host(i); }).join('') + '<div class="bubble"></div><div class="mid">' + mid + '</div>', extra); }
 function fill(text, c, names) { return text.replace('{categoria}', c ? c.name : '').replace('{vencedor}', names || ''); }
 function say(s, line, c, names) { // line = [host index, text]
   var b = $('.bubble', s.el);
@@ -114,7 +114,7 @@ function poseOne(fig, figHost, s, line) {
   fig.show($('.host.h' + figHost + ' .pic', s.el));
   fig.speak(line && line[0] === figHost ? 900 + line[1].length * 65 : 0);
   if (s.type === 'reveal') { var n = s.step < 2 ? -1 : winners(s.c).length; fig.mood(n < 0 ? (s.step ? 'side' : 'sigh') : n === 1 ? ['roll', 'side', 'sigh'][(s.seg + figHost) % 3] : 'angry', 4.5); }
-  else if (line && line[0] !== figHost) fig.mood(['roll', 'side', 'away'][Math.abs((s.seg || 0) + figHost) % 3], 3.2);
+  else if (line && (line[0] !== figHost || A.hosts.length === 1)) fig.mood(['roll', 'side', 'away'][Math.abs((s.seg || 0) + figHost) % 3], 3.2);
 }
 function loadHost3d() { // heavy file, so it arrives after the deck is up; without WebGL the photo stays
   if (figsAsked) return; figsAsked = true;
@@ -159,7 +159,7 @@ CATS.forEach(function (c, ci) {
     '<div class="part" data-p="cat" hidden><div class="icon">' + esc(c.icon || '🏆') + '</div><div class="cname grad">' + esc(c.name) + '</div>' + (c.desc ? '<div class="lead" style="font-size:36px">' + esc(c.desc) + '</div>' : '') +
     '<div class="lead mute" style="font-size:32px">' + (c.open ? 'A família inteira concorre' : (c.nominees.length === 1 ? 'Um único indicado' : c.nominees.length + ' indicados')) + '</div></div>', { type: 'intro', seg: ci, c: c, max: 1 });
   (c.open ? [] : c.nominees).forEach(function (n, k) {
-    mk('<div class="nom' + (n.shot ? ' shot' + (n.shotSize[0] > n.shotSize[1] ? ' wide' : '') : '') + '"><div class="ncap caps">' + esc(c.name) + (c.nominees.length === 1 ? ' · indicação única' : ' · indicação ' + (k + 1) + ' de ' + c.nominees.length) + '</div>' + (n.shot ? '<img class="pic" alt="" src="' + esc(n.shot) + '">' : face(n)) + '<div class="pname">' + esc(n.name) + '</div>' +
+    mk('<div class="nom' + (n.shot ? ' shot' + (n.shotSize[0] > n.shotSize[1] ? ' wide' : '') : '') + '"' + (n.shot ? ' style="--x:' + Math.round(284 + 740 * n.shotSize[0] / n.shotSize[1]) + 'px"' : '') + '><div class="ncap caps">' + esc(c.name) + (c.nominees.length === 1 ? ' · indicação única' : ' · indicação ' + (k + 1) + ' de ' + c.nominees.length) + '</div>' + (n.shot ? '<img class="pic" alt="" src="' + esc(n.shot) + '">' : face(n)) + '<div class="pname">' + esc(n.name) + '</div>' +
       (n.who ? '<div class="pwho mute">' + esc(n.who) + '</div>' : '') +
       (n.text ? '<div class="sname">' + esc(n.name) + '</div><div class="card ncard"><div class="ntext">' + esc(n.text) + '</div></div>' : '') + '</div>', { type: 'nominee', seg: ci, c: c, max: n.text ? 1 : 0 });
     if (n.video) mk('<div class="clip"><div class="caps">' + esc(c.name) + ' · ' + esc(n.name) + '</div><video playsinline preload="auto" src="' + esc(n.video) + '"></video></div>', { type: 'video', seg: ci, c: c });
